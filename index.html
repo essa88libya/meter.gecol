@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>إدارة خدمات المستهلكين غريان</title>
+
+  <!-- Google Font -->
+  <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700&display=swap" rel="stylesheet">
+
+  <!-- أيقونات -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+
+  <style>
+    body {
+      font-family: 'Tajawal', sans-serif;
+      background-color: #f4f8fc;
+      margin: 0;
+      padding: 0;
+      text-align: center;
+    }
+    header {
+      background-color: #ffffff;
+      padding: 20px 0 10px;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+    header img {
+      width: 100px;
+    }
+    h1 {
+      margin: 10px 0;
+      color: #003e7e;
+    }
+    .container {
+      background: white;
+      max-width: 500px;
+      margin: 30px auto;
+      padding: 25px;
+      border-radius: 15px;
+      box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+    }
+    label {
+      display: block;
+      margin-bottom: 10px;
+      font-size: 18px;
+      text-align: right;
+      color: #003e7e;
+    }
+    input[type="number"] {
+      width: 100%;
+      padding: 12px;
+      border: 1px solid #ccc;
+      border-radius: 8px;
+      font-size: 16px;
+      margin-bottom: 20px;
+    }
+    .btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      width: 100%;
+      padding: 12px;
+      margin-bottom: 10px;
+      background: linear-gradient(to right, #004d99, #007bff);
+      border: none;
+      border-radius: 25px;
+      color: white;
+      font-size: 18px;
+      cursor: pointer;
+      transition: background 0.3s;
+    }
+    .btn:hover {
+      background: linear-gradient(to right, #003366, #0056b3);
+    }
+    #fileInput {
+      display: none;
+    }
+    .info {
+      text-align: right;
+      background: #f0f8ff;
+      border-radius: 10px;
+      padding: 15px;
+      margin-top: 20px;
+      color: #222;
+      font-size: 16px;
+    }
+    @media (max-width: 600px) {
+      .container {
+        margin: 15px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <img src="logo.png" alt="شعار الشركة">
+    <h1>إدارة خدمات المستهلكين غريان</h1>
+  </header>
+
+  <div class="container">
+    <label for="meterNumber">أدخل رقم الباركود:</label>
+    <input type="number" id="meterNumber">
+
+    <button class="btn" onclick="showInfo()">
+      <i class="fa-solid fa-magnifying-glass-location"></i>
+      عرض البيانات
+    </button>
+
+    <button class="btn" onclick="document.getElementById('fileInput').click()">
+      <i class="fa-solid fa-upload"></i>
+      تحميل البينات
+    </button>
+    <input type="file" id="fileInput" accept=".xlsx,.xls" onchange="loadExcelFile(event)">
+
+    <div id="infoBox" class="info" style="display:none;"></div>
+  </div>
+
+  <!-- مكتبة XLSX -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
+  <script>
+    let meterData = {};
+
+    window.onload = function () {
+      const saved = localStorage.getItem("meterData");
+      if (saved) meterData = JSON.parse(saved);
+    };
+
+    function loadExcelFile(event) {
+      const file = event.target.files[0];
+      const reader = new FileReader();
+
+      reader.onload = function(e) {
+        const data = new Uint8Array(e.target.result);
+        const workbook = XLSX.read(data, { type: "array" });
+        const sheet = workbook.Sheets[workbook.SheetNames[0]];
+        const jsonData = XLSX.utils.sheet_to_json(sheet);
+
+        meterData = {};
+        jsonData.forEach(row => {
+          const meter = row["Meter No."]?.toString()?.trim();
+          if (meter) {
+            meterData[meter] = {
+              name: row["Customer Name"] || "",
+              utility: row["Power Utility"] || "",
+              address: row["Electricity Address"] || "",
+              contact: row["First Communication Time"] || "",
+              lat: row["Latitude"],
+              lng: row["Longtitude"]
+            };
+          }
+        });
+
+        localStorage.setItem("meterData", JSON.stringify(meterData));
+        alert("✅ تم تحميل البيانات بنجاح!");
+      };
+
+      reader.readAsArrayBuffer(file);
+    }
+
+    function showInfo() {
+      const meter = document.getElementById("meterNumber").value.trim();
+      const data = meterData[meter];
+      const box = document.getElementById("infoBox");
+
+      if (data) {
+        box.style.display = "block";
+        box.innerHTML = `
+          <strong>الاسم:</strong> ${data.name}<br>
+          <strong>القسم:</strong> ${data.utility}<br>
+          <strong>العنوان:</strong> ${data.address}<br>
+          <strong>أول اتصال:</strong> ${data.contact}<br>
+        `;
+
+        if (data.lat && data.lng) {
+          box.innerHTML += `
+            <button class="btn" style="margin-top:10px;" onclick="window.open('https://www.google.com/maps?q=${data.lat},${data.lng}', '_blank')">
+              <i class="fa-solid fa-location-dot"></i> عرض الموقع على الخريطة
+            </button>
+          `;
+        } else {
+          box.innerHTML += `
+            <div style="color:red; margin-top:10px;">
+              ⚠️ لم يتم تسجيل إحداثيات لهذا العداد.
+            </div>
+          `;
+        }
+      } else {
+        box.style.display = "block";
+        box.innerHTML = "⚠️ رقم العداد غير موجود أو لم يتم تحميل البيانات بعد.";
+      }
+    }
+  </script>
+</body>
+</html>
